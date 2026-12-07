@@ -1,6 +1,7 @@
-# cp .dev.vars.example .dev.vars して値を設定（本番は Cloudflare Secrets）
+# cp .dev.vars.example .dev.vars して値を設定（本番は Cloudflare Secrets。wrangler secret put で入れる）
+# Google Cloud の OAuth クライアント（web と同じ値。アクセストークンの更新に使う）
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 AI_API_KEY=
-# メール本文・トークン暗号化用の AES-GCM 鍵（base64）
+# メール本文・トークン暗号化用の AES-GCM 鍵（openssl rand -base64 32）。web と必ず同じ値にする
 ENCRYPTION_KEY=
