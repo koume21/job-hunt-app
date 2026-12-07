@@ -28,4 +28,22 @@ pnpm lint
 pnpm build
 ```
 
+## ローカル DB（Docker）
+
+開発用の PostgreSQL を Docker で起動する（本番は Neon など外部の PostgreSQL）。Docker Desktop などが必要。
+
+```bash
+cp .env.example .env  # 必要ならユーザー名・ポートなどを変更
+pnpm db:up            # 起動（準備ができるまで待つ）
+pnpm db:psql          # psql で接続
+pnpm db:down          # 停止（データは残る）
+pnpm db:reset         # データを消して作り直す
+```
+
+接続文字列：`postgresql://job_hunt:job_hunt@localhost:5432/job_hunt`
+
+## CI
+
+`.github/workflows/ci.yml` で、PR と main への push のたびに Lint・型チェック・テスト・ビルドを実行する。
+
 `apps/api/wrangler.jsonc` を変更したら `pnpm --filter @job-hunt/api cf-typegen` で型を再生成する。
