@@ -4,11 +4,11 @@
 
 ## 構成
 
-| パス | 内容 |
-| --- | --- |
-| `apps/web` | フロントエンド（Next.js 16 / React 19 / Tailwind CSS 4） |
-| `apps/api` | API（Express 5 on Cloudflare Workers / Wrangler） |
-| `packages/shared` | web・api で共有する型・定数（`@job-hunt/shared`） |
+| パス              | 内容                                                     |
+| ----------------- | -------------------------------------------------------- |
+| `apps/web`        | フロントエンド（Next.js 16 / React 19 / Tailwind CSS 4） |
+| `apps/api`        | API（Express 5 on Cloudflare Workers / Wrangler）        |
+| `packages/shared` | web・api で共有する型・定数（`@job-hunt/shared`）        |
 
 ## セットアップ
 

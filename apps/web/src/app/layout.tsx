@@ -14,15 +14,13 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "就活状況一括管理アプリ",
-  description: "Gmail の就活メールから締切・選考日を見つけ、企業ごとの状況と書類をまとめて管理するアプリ",
+  description:
+    "Gmail の就活メールから締切・選考日を見つけ、企業ごとの状況と書類をまとめて管理するアプリ",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="ja"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="ja" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

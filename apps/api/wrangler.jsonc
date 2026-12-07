@@ -14,7 +14,7 @@
       // `wrangler hyperdrive create job-hunt-db --connection-string="<Supabase の接続文字列>"` で作った ID
       "id": "00000000000000000000000000000000",
       // ローカル開発（wrangler dev）では Docker の PostgreSQL に直接つなぐ
-      "localConnectionString": "postgresql://job_hunt:job_hunt@localhost:5432/job_hunt"
-    }
-  ]
+      "localConnectionString": "postgresql://job_hunt:job_hunt@localhost:5432/job_hunt",
+    },
+  ],
 }
