@@ -37,7 +37,9 @@ export async function importEncryptionKey(base64Key: string): Promise<CryptoKey>
     throw new Error("ENCRYPTION_KEY が base64 ではありません");
   }
   if (raw.length !== KEY_BYTES) {
-    throw new Error(`ENCRYPTION_KEY は ${KEY_BYTES} バイトにしてください（今は ${raw.length} バイト）`);
+    throw new Error(
+      `ENCRYPTION_KEY は ${KEY_BYTES} バイトにしてください（今は ${raw.length} バイト）`,
+    );
   }
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
