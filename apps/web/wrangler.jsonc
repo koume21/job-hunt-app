@@ -15,4 +15,12 @@
     // Express の API（apps/api）。/api/*（/api/auth/* 以外）をここへ渡す
     { "binding": "API", "service": "job-hunt-api" },
   ],
+  // Auth.js がユーザー・セッションを読み書きする DB（api と同じ Hyperdrive）
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "f2f0447318ea4fe1b90cac5b94cc9f5b",
+      "localConnectionString": "postgresql://job_hunt:job_hunt@localhost:5432/job_hunt",
+    },
+  ],
 }
