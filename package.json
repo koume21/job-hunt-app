@@ -1,0 +1,22 @@
+{
+  "name": "job-hunt-app",
+  "private": true,
+  "description": "Notion で就活状況を一括管理するアプリ",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.26.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:web": "pnpm --filter @job-hunt/web dev",
+    "dev:api": "pnpm --filter @job-hunt/api dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
