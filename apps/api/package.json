@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@job-hunt/db": "workspace:*",
     "@job-hunt/shared": "workspace:*",
     "express": "^5.3.0"
   },
