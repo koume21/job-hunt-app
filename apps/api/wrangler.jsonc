@@ -3,5 +3,20 @@
   "name": "job-hunt-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  // ブラウザからは直接呼ばず、Next.js（job-hunt-web）から Service Binding 経由で呼ばれる
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // `wrangler hyperdrive create job-hunt-db --connection-string="<Supabase の接続文字列>"` で作った ID
+      "id": "f2f0447318ea4fe1b90cac5b94cc9f5b",
+      // ローカル開発（wrangler dev）では Docker の PostgreSQL に直接つなぐ
+      "localConnectionString": "postgresql://job_hunt:job_hunt@localhost:5432/job_hunt",
+    },
+  ],
 }

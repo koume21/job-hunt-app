@@ -5,10 +5,10 @@ on:
   push:
     branches: [main]
 
-# 同じブランチで新しく push されたら、古い実行は止める
+# 同じブランチで新しく push されたら、古いチェックは止める（デプロイは下で別に管理する）
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -32,6 +32,9 @@ jobs:
       - name: 依存関係のインストール
         run: pnpm install --frozen-lockfile
 
+      - name: フォーマット
+        run: pnpm format:check
+
       - name: Lint
         run: pnpm lint
 
@@ -43,3 +46,45 @@ jobs:
 
       - name: ビルド
         run: pnpm build
+
+  # main に入ったら本番へデプロイする（マイグレーション → API → web の順）
+  deploy:
+    name: 本番デプロイ
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # 途中で止まると DB とアプリの状態がずれるので、デプロイは順番に 1 つずつ最後まで実行する
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: 依存関係のインストール
+        run: pnpm install --frozen-lockfile
+
+      - name: DB マイグレーション
+        run: pnpm db:migrate
+        env:
+          # 本番 DB（Supabase）への直接の接続文字列。Hyperdrive ではなく DB に直接つなぐ
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      # web が API への Service Binding を持つので、API を先にデプロイする
+      - name: API のデプロイ
+        run: pnpm --filter @job-hunt/api run deploy
+
+      - name: web のデプロイ
+        run: pnpm --filter @job-hunt/web run deploy

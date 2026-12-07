@@ -1,18 +1,7 @@
 import { httpServerHandler } from "cloudflare:node";
-import express from "express";
-import { COMPANY_STATUSES } from "@job-hunt/shared";
+import { app } from "./app";
 
-const app = express();
-app.use(express.json());
-
-app.get("/api/health", (_req, res) => {
-  res.json({ ok: true });
-});
-
-app.get("/api/statuses", (_req, res) => {
-  res.json(COMPANY_STATUSES);
-});
-
+// Express を Workers で動かす（nodejs_compat の node:http 互換）
 app.listen(8787);
 
 export default httpServerHandler({ port: 8787 });
