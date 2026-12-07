@@ -201,7 +201,7 @@ job-hunt-app/
 | フェーズ | 内容                    | ゴール                            | 状態      |
 | :------: | ----------------------- | --------------------------------- | --------- |
 |  **F1**  | 土台づくり              | 空のアプリが本番で動く            | ✅ 完了   |
-|  **F2**  | ログイン・設定          | Google でログインできる           | 🚧 次     |
+|  **F2**  | ログイン・設定          | Google でログインできる           | 🚧 実装中 |
 |  **F3**  | メール取得・閲覧        | Gmail のメールがアプリで読める    | ⏳ 未着手 |
 |  **F4**  | 企業・募集状況          | 企業を登録して募集要項が見られる  | ⏳ 未着手 |
 |  **F5**  | AI 抽出・カレンダー登録 | 締切を見つけてカレンダーに入る    | ⏳ 未着手 |
@@ -251,7 +251,8 @@ job-hunt-app/
 ```bash
 pnpm install
 cp .env.example .env                              # ローカル DB の設定
-cp apps/api/.dev.vars.example apps/api/.dev.vars  # Google・AI API のキー等（F2 以降で使う）
+cp apps/api/.dev.vars.example apps/api/.dev.vars  # Google の OAuth クライアント・暗号化の鍵など
+cp apps/web/.dev.vars.example apps/web/.dev.vars  # 同上（AUTH_SECRET も）。値の入れ方は下の「Google ログインの準備」
 pnpm db:up                                        # DB を起動
 pnpm db:migrate                                   # テーブルを作る
 pnpm dev                                          # http://localhost:3000 を開く
@@ -277,7 +278,7 @@ pnpm dev                                          # http://localhost:3000 を開
 | -------- | -------------------------------------- | ------------------------------------------- |
 | web・api | `pnpm dev`（next dev ＋ wrangler dev） | Cloudflare Workers                          |
 | DB       | Docker の PostgreSQL                   | Supabase（Hyperdrive 経由）                 |
-| 秘密情報 | `apps/api/.dev.vars`                   | Cloudflare Secrets（`wrangler secret put`） |
+| 秘密情報 | `apps/{web,api}/.dev.vars`             | Cloudflare Secrets（`wrangler secret put`） |
 | デプロイ | なし                                   | main への push で GitHub Actions が実行     |
 
 <details>
@@ -342,16 +343,35 @@ pnpm db:studio     # ブラウザで DB の中身を見る
    - `DATABASE_URL`：Supabase の接続文字列（マイグレーション用）
 5. main に push（PR をマージ）すると、デプロイが走る。`https://job-hunt-web.<アカウントのサブドメイン>.workers.dev/` で空ページ、`/api/health` で `{"ok":true,"db":"ok"}` が返れば F1 完了
 
-#### Cloudflare Secrets（F2 以降）
+#### Cloudflare Secrets
 
-Google のクライアントシークレット・AI API キー・暗号化の鍵は、コードや wrangler.jsonc に書かず Cloudflare Secrets に入れる。
+秘密の値はコードや wrangler.jsonc に書かず、Cloudflare Secrets に入れる。値は対話で入力する（コマンドに直接書かない）。
+
+| 名前                   | web | api | 内容                                                                                   |
+| ---------------------- | :-: | :-: | -------------------------------------------------------------------------------------- |
+| `AUTH_SECRET`          |  ✓  |     | Auth.js の Cookie・トークンの署名（`openssl rand -base64 32`）                         |
+| `GOOGLE_CLIENT_ID`     |  ✓  |  ✓  | Google Cloud の OAuth クライアント ID                                                  |
+| `GOOGLE_CLIENT_SECRET` |  ✓  |  ✓  | 同 クライアントシークレット（api はトークンの更新に使う）                              |
+| `ENCRYPTION_KEY`       |  ✓  |  ✓  | トークン・メール本文の暗号化の鍵（`openssl rand -base64 32`）。**web と api で同じ値** |
 
 ```bash
-cd apps/api
-pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET   # 値は対話で入力する
+cd apps/web && pnpm exec wrangler secret put AUTH_SECRET
+cd apps/api && pnpm exec wrangler secret put ENCRYPTION_KEY
 ```
 
-ローカルでは同じ名前で `apps/api/.dev.vars` に書く（Git には入らない）。
+ローカルでは同じ名前で `apps/web/.dev.vars`・`apps/api/.dev.vars` に書く（Git には入らない）。
+
+#### Google ログインの準備（F2）
+
+1. [Google Cloud Console](https://console.cloud.google.com/) でプロジェクトを作る
+2. 「API とサービス」→「ライブラリ」で **Gmail API** と **Google Calendar API** を有効にする
+3. 「OAuth 同意画面」：ユーザーの種類は「外部」、公開ステータスは「テスト」。テストユーザーに自分の Gmail を追加する。スコープに `gmail.readonly`・`calendar.events` を追加する
+4. 「認証情報」→「OAuth クライアント ID」（種類：ウェブ アプリケーション）。承認済みのリダイレクト URI：
+   - `http://localhost:3000/api/auth/callback/google`（開発）
+   - `https://job-hunt-web.<アカウントのサブドメイン>.workers.dev/api/auth/callback/google`（本番）
+5. クライアント ID・シークレットを `.dev.vars` と Cloudflare Secrets に入れる
+
+> テストモードのあいだは、リフレッシュトークンが 7 日で切れる（設定画面に「連携切れ」と出たら、ログインし直す）。公開（F8）で審査を通すと切れなくなる。
 
 > Supabase の無料プランは、1 週間アクセスがないとプロジェクトが一時停止する。止まったらダッシュボードから再開する。
 
