@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "job-hunt-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    // OpenNext が使う自分自身への参照（名前は上の name と同じにする）
+    { "binding": "WORKER_SELF_REFERENCE", "service": "job-hunt-web" },
+    // Express の API（apps/api）。/api/*（/api/auth/* 以外）をここへ渡す
+    { "binding": "API", "service": "job-hunt-api" }
+  ]
+}

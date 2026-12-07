@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // wrangler types が生成する型定義
+    "cloudflare-env.d.ts",
   ]),
 ]);
 
