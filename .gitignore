@@ -27,3 +27,6 @@ npm-debug.log*
 !.vscode/extensions.json
 .idea/
 *.pem
+
+CLAUDE.md
+docs/

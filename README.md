@@ -1,6 +1,6 @@
 # job-hunt-app
 
-Notion をデータベースとして、就活の選考状況を一括管理するアプリ。
+就職活動の手間や忘れを防ぐアプリ。Gmail から就活メールを集め、締切・選考日を見つけて Google カレンダーに登録し、企業ごとの状況と書類をまとめて管理する。
 
 ## 構成
 
@@ -14,7 +14,7 @@ Notion をデータベースとして、就活の選考状況を一括管理す�
 
 ```bash
 pnpm install
-cp apps/api/.dev.vars.example apps/api/.dev.vars  # Notion のトークン等を設定
+cp apps/api/.dev.vars.example apps/api/.dev.vars  # Google・AI API のキー等を設定
 ```
 
 ## コマンド
