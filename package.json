@@ -22,6 +22,9 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
-    "db:psql": "docker compose exec db psql -U job_hunt -d job_hunt"
+    "db:psql": "docker compose exec db psql -U job_hunt -d job_hunt",
+    "db:generate": "pnpm --filter @job-hunt/db generate",
+    "db:migrate": "pnpm --filter @job-hunt/db migrate",
+    "db:studio": "pnpm --filter @job-hunt/db studio"
   }
 }
