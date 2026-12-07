@@ -42,6 +42,18 @@ pnpm db:reset         # データを消して作り直す
 
 接続文字列：`postgresql://job_hunt:job_hunt@localhost:5432/job_hunt`
 
+## マイグレーション（Drizzle）
+
+テーブル定義は `packages/db/src/schema.ts`（docs/06-database.md に対応）。マイグレーションの SQL は `packages/db/migrations/` に生成される。
+
+```bash
+pnpm db:migrate    # 未適用のマイグレーションを DB に反映（初回はこれで全テーブルができる）
+pnpm db:generate   # schema.ts を変えたら、差分のマイグレーション SQL を生成（--name で名前を付けられる）
+pnpm db:studio     # ブラウザで DB の中身を見る
+```
+
+接続先は `DATABASE_URL`（未設定ならリポジトリ直下の `.env`）。
+
 ## CI
 
 `.github/workflows/ci.yml` で、PR と main への push のたびに Lint・型チェック・テスト・ビルドを実行する。
