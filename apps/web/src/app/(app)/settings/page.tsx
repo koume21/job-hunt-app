@@ -5,7 +5,7 @@ import type { GoogleConnectionStatus, MeResponse } from "@job-hunt/shared";
 import { ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { ApiRequestError, getFromApi } from "@/lib/api";
-import { logout } from "./actions";
+import { LogoutButton } from "./logout-button";
 
 export const metadata: Metadata = { title: "設定" };
 
@@ -104,15 +104,7 @@ export default async function SettingsPage() {
         <section className="divide-y divide-line rounded-2xl border border-line bg-white">
           <MenuLink href="/terms">利用規約</MenuLink>
           <MenuLink href="/privacy">プライバシーポリシー</MenuLink>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-medium transition-colors hover:bg-canvas md:px-6"
-            >
-              ログアウト
-              <ChevronRightIcon className="size-4 text-muted" />
-            </button>
-          </form>
+          <LogoutButton />
         </section>
       </div>
     </>
