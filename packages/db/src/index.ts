@@ -11,14 +11,14 @@ export { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
  * Drizzle のクライアントを作る。リクエストごとに 1 回呼ぶ。
  *
  * - Workers では接続をリクエストをまたいで使い回せないため、グローバルに置かない
- * - maxUses: 1 で、使い終わった接続はすぐ閉じる（閉じ忘れが起きない）。
- *   本番は Hyperdrive 側で接続をプールしているので、毎回つないでも速い
+ * - 接続はリクエストが終わると Workers が閉じる。自分で閉じない
+ *   （Workers の pg は、クエリの途中で閉じると "This socket has been closed" のエラーを出すため。
+ *   OpenNext の例にある maxUses: 1 で試したところ、Auth.js 側でこのエラーが出た）
+ * - 本番は Hyperdrive 側で接続をプールしているので、毎回つないでも速い
  * - 作るだけでは接続しない。最初のクエリのときにつなぐ
- *
- * 参考：https://opennext.js.org/cloudflare/howtos/db
  */
 export function createDb(connectionString: string) {
-  const pool = new Pool({ connectionString, maxUses: 1 });
+  const pool = new Pool({ connectionString });
   return drizzle({ client: pool, schema });
 }
 
