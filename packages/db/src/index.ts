@@ -5,7 +5,7 @@ import * as schema from "./schema";
 export * from "./schema";
 export { schema };
 // クエリで使う drizzle-orm の関数（各アプリが drizzle-orm を直接入れなくて済むように）
-export { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+export { and, asc, desc, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 /**
  * Drizzle のクライアントを作る。リクエストごとに 1 回呼ぶ。
