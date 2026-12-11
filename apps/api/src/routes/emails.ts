@@ -11,11 +11,17 @@ import {
 import { getEncryptionKey } from "../encryption-key";
 import { sendError } from "../errors";
 import { requireAuth } from "../middleware/auth";
-import { encodeCursor, isUuid, parseEmailListQuery, parseEmailUpdate } from "./email-params";
+import {
+  encodeCursor,
+  isUuid,
+  makePreview,
+  parseEmailListQuery,
+  parseEmailUpdate,
+} from "./email-params";
 
 export const emailsRouter = Router();
 
-/** 一覧・詳細で共通に読む列（本文は一覧では読まない） */
+/** 一覧・詳細で共通に読む列（一覧でも冒頭を出すため、本文も読む） */
 const listColumns = {
   id: emails.id,
   subject: emails.subject,
@@ -25,6 +31,8 @@ const listColumns = {
   isRead: emails.isRead,
   companyId: companies.id,
   companyName: companies.name,
+  bodyEncrypted: emails.bodyEncrypted,
+  bodyIv: emails.bodyIv,
 };
 
 type ListRow = {
@@ -36,9 +44,25 @@ type ListRow = {
   isRead: boolean;
   companyId: string | null;
   companyName: string | null;
+  bodyEncrypted: Uint8Array;
+  bodyIv: Uint8Array;
 };
 
-function toListItem(row: ListRow): EmailListItem {
+/** 本文を復号する。復号できなければ null（鍵の変更・データの破損。中身はログに出さない） */
+async function decryptBody(row: ListRow): Promise<string | null> {
+  try {
+    return await decryptFromBytes(await getEncryptionKey(), {
+      data: row.bodyEncrypted,
+      iv: row.bodyIv,
+    });
+  } catch (err) {
+    if (!(err instanceof DecryptError)) throw err;
+    console.error("メール本文を復号できませんでした", { emailId: row.id });
+    return null;
+  }
+}
+
+function toListItem(row: ListRow, body: string | null): EmailListItem {
   return {
     id: row.id,
     subject: row.subject,
@@ -46,6 +70,7 @@ function toListItem(row: ListRow): EmailListItem {
     fromAddress: row.fromAddress,
     receivedAt: row.receivedAt.toISOString(),
     isRead: row.isRead,
+    preview: body === null ? "" : makePreview(body),
     company: row.companyId && row.companyName ? { id: row.companyId, name: row.companyName } : null,
   };
 }
@@ -53,7 +78,7 @@ function toListItem(row: ListRow): EmailListItem {
 /** 自分のメールを 1 件読む（企業名つき）。ない・他人のものなら undefined */
 async function findOwnEmail(db: Db, userId: string, id: string) {
   const [row] = await db
-    .select({ ...listColumns, bodyEncrypted: emails.bodyEncrypted, bodyIv: emails.bodyIv })
+    .select(listColumns)
     .from(emails)
     // 企業も同じユーザーのものだけをつなぐ（念のため）
     .leftJoin(companies, and(eq(companies.id, emails.companyId), eq(companies.userId, userId)))
@@ -101,7 +126,7 @@ emailsRouter.get("/api/emails", requireAuth, async (req, res) => {
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   const body: EmailListResponse = {
-    items: page.map(toListItem),
+    items: await Promise.all(page.map(async (row) => toListItem(row, await decryptBody(row)))),
     nextCursor:
       rows.length > limit && last
         ? encodeCursor({ receivedAt: last.receivedAt, id: last.id })
@@ -124,16 +149,8 @@ emailsRouter.get("/api/emails/:id", requireAuth, async (req, res) => {
     return;
   }
 
-  let text: string;
-  try {
-    text = await decryptFromBytes(await getEncryptionKey(), {
-      data: row.bodyEncrypted,
-      iv: row.bodyIv,
-    });
-  } catch (err) {
-    if (!(err instanceof DecryptError)) throw err;
-    // 鍵を変えた・データが壊れた。中身はログに出さない
-    console.error("メール本文を復号できませんでした", { emailId: id });
+  const text = await decryptBody(row);
+  if (text === null) {
     sendError(res, 500, "decrypt_failed", "メール本文を読み込めませんでした");
     return;
   }
@@ -158,7 +175,7 @@ emailsRouter.get("/api/emails/:id", requireAuth, async (req, res) => {
     .orderBy(asc(schedules.startsAt));
 
   const body: EmailDetail = {
-    ...toListItem({ ...row, isRead: true }),
+    ...toListItem({ ...row, isRead: true }, text),
     body: text,
     schedules: found.map((s) => ({ ...s, startsAt: s.startsAt.toISOString() })),
   };
@@ -211,5 +228,5 @@ emailsRouter.patch("/api/emails/:id", requireAuth, async (req, res) => {
     emailNotFound(res);
     return;
   }
-  res.json(toListItem(row));
+  res.json(toListItem(row, await decryptBody(row)));
 });

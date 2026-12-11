@@ -11,6 +11,16 @@ export function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_RE.test(value);
 }
 
+/** 一覧に出す本文の冒頭の文字数 */
+export const PREVIEW_LENGTH = 80;
+
+/** 本文の冒頭（一覧用）。改行・連続する空白は 1 つの空白にまとめる */
+export function makePreview(body: string): string {
+  const text = body.replace(/\s+/g, " ").trim();
+  const chars = Array.from(text); // 絵文字などを途中で切らないよう、文字単位で数える
+  return chars.length > PREVIEW_LENGTH ? `${chars.slice(0, PREVIEW_LENGTH).join("")}…` : text;
+}
+
 /** 一覧の続きの位置。新しい順に並べたときの、前のページの最後のメール */
 export interface EmailCursor {
   receivedAt: Date;

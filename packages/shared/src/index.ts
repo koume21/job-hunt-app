@@ -74,6 +74,8 @@ export interface EmailListItem {
   /** 受信日時（ISO 8601） */
   receivedAt: string;
   isRead: boolean;
+  /** 本文の冒頭（改行をまとめて 80 文字まで） */
+  preview: string;
   company: EmailCompany | null;
 }
 

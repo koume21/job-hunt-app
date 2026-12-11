@@ -3,6 +3,8 @@ import {
   DEFAULT_LIMIT,
   decodeCursor,
   encodeCursor,
+  makePreview,
+  PREVIEW_LENGTH,
   parseEmailListQuery,
   parseEmailUpdate,
 } from "./email-params";
@@ -78,4 +80,18 @@ describe("parseEmailUpdate", () => {
       expect(parseEmailUpdate(body).ok).toBe(false);
     },
   );
+});
+
+describe("makePreview", () => {
+  it("改行・空白をまとめる", () => {
+    expect(makePreview("  山田様\n\n  一次面接の\tご案内です。 ")).toBe(
+      "山田様 一次面接の ご案内です。",
+    );
+  });
+
+  it("長いときは文字数で切って … を付ける（絵文字を途中で切らない）", () => {
+    const body = "😀".repeat(PREVIEW_LENGTH + 5);
+    expect(makePreview(body)).toBe(`${"😀".repeat(PREVIEW_LENGTH)}…`);
+    expect(makePreview("あ".repeat(PREVIEW_LENGTH))).toBe("あ".repeat(PREVIEW_LENGTH));
+  });
 });
