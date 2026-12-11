@@ -55,6 +55,59 @@ export interface MeResponse {
   lastSyncedAt: string | null;
 }
 
+// ---------------------------------------------------------------------------
+// メール（docs/07-api.md「メール」）
+// ---------------------------------------------------------------------------
+
+/** メールに付いている企業（企業の登録は F4） */
+export interface EmailCompany {
+  id: string;
+  name: string;
+}
+
+/** GET /api/emails の 1 件 */
+export interface EmailListItem {
+  id: string;
+  subject: string;
+  fromName: string | null;
+  fromAddress: string;
+  /** 受信日時（ISO 8601） */
+  receivedAt: string;
+  isRead: boolean;
+  company: EmailCompany | null;
+}
+
+/** GET /api/emails のレスポンス */
+export interface EmailListResponse {
+  items: EmailListItem[];
+  /** 続きを取るときに ?cursor= に渡す値。もうなければ null */
+  nextCursor: string | null;
+}
+
+/** このメールから見つけた予定（AI での抽出は F5） */
+export interface EmailSchedule {
+  id: string;
+  title: string;
+  kind: ScheduleKind;
+  /** 日時（ISO 8601） */
+  startsAt: string;
+  status: ScheduleStatus;
+}
+
+/** GET /api/emails/:id のレスポンス */
+export interface EmailDetail extends EmailListItem {
+  /** 復号した本文（テキスト） */
+  body: string;
+  schedules: EmailSchedule[];
+}
+
+/** PATCH /api/emails/:id で送る内容（どちらも任意） */
+export interface EmailUpdateRequest {
+  isRead?: boolean;
+  /** 企業の付け直し。null で外す */
+  companyId?: string | null;
+}
+
 /** API のエラーレスポンス（docs/07-api.md） */
 export interface ApiError {
   error: { code: string; message: string };
