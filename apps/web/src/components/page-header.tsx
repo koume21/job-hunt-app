@@ -3,12 +3,25 @@ import type { ReactNode } from "react";
 import { SettingsIcon } from "./icons";
 
 /** 各画面の見出し。右上に設定アイコンを置く（docs/04-screens.md「画面遷移」） */
-export function PageHeader({ title, sub }: { title: string; sub?: ReactNode }) {
+export function PageHeader({
+  title,
+  sub,
+  description,
+}: {
+  title: string;
+  /** 見出しの上の小さな文字 */
+  sub?: ReactNode;
+  /** 見出しの下の説明（PC だけ表示する） */
+  description?: ReactNode;
+}) {
   return (
     <header className="flex items-start justify-between gap-4">
       <div>
         {sub ? <p className="text-xs text-muted">{sub}</p> : null}
         <h1 className="text-xl font-bold md:text-2xl">{title}</h1>
+        {description ? (
+          <p className="mt-1 hidden text-xs text-muted md:block">{description}</p>
+        ) : null}
       </div>
       <Link
         href="/settings"

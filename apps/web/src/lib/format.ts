@@ -1,0 +1,32 @@
+// 日時の表示（日本時間）。サーバーとブラウザで同じ表示になるよう、タイムゾーンを決めておく
+
+const shortFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const weekdayFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  weekday: "short",
+});
+
+function parts(date: Date) {
+  const map = Object.fromEntries(shortFormat.formatToParts(date).map((p) => [p.type, p.value]));
+  return { month: map.month, day: map.day, hour: map.hour, minute: map.minute };
+}
+
+/** 一覧用：12/7 09:12 */
+export function formatShortDateTime(iso: string): string {
+  const { month, day, hour, minute } = parts(new Date(iso));
+  return `${month}/${day} ${hour}:${minute}`;
+}
+
+/** 本文・予定用：12/7（月）09:12 */
+export function formatDateTimeWithWeekday(iso: string): string {
+  const date = new Date(iso);
+  const { month, day, hour, minute } = parts(date);
+  return `${month}/${day}（${weekdayFormat.format(date)}）${hour}:${minute}`;
+}
