@@ -54,6 +54,11 @@ export const users = pgTable("users", {
   image: text("image"),
   /** Gmail の前回取得位置（差分取得用） */
   gmailHistoryId: text("gmail_history_id"),
+  /**
+   * 直近 30 日分の取り込み（初回・取得位置が古すぎたとき）の途中位置。
+   * この日時より前のメールがまだ残っている。NULL なら取り込み済み（apps/api/src/gmail/sync.ts）
+   */
+  gmailBackfillBefore: timestamptz("gmail_backfill_before"),
   lastSyncedAt: timestamptz("last_synced_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
