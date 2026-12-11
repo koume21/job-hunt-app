@@ -1,0 +1,8 @@
+# cp .dev.vars.example .dev.vars して値を設定（本番は Cloudflare Secrets。wrangler secret put で入れる）
+# Auth.js の Cookie・トークンの署名に使う（openssl rand -base64 32）
+AUTH_SECRET=
+# Google Cloud の OAuth クライアント（api と同じ値）
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# トークン暗号化用の AES-GCM 鍵（openssl rand -base64 32）。api と必ず同じ値にする
+ENCRYPTION_KEY=

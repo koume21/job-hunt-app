@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@job-hunt/shared"],
+  transpilePackages: ["@job-hunt/shared", "@job-hunt/db"],
   // cacheComponents（と、それが前提の partialPrefetching）は使わない。
   // Cloudflare Workers の setTimeout の実装では Cache Components が正しく動かず、ページの表示が止まるため。
   turbopack: {

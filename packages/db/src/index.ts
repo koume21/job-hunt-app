@@ -1,25 +1,25 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Client } from "pg";
+import { Pool } from "pg";
 import * as schema from "./schema";
 
 export * from "./schema";
 export { schema };
 // クエリで使う drizzle-orm の関数（各アプリが drizzle-orm を直接入れなくて済むように）
-export { and, asc, desc, eq, sql } from "drizzle-orm";
+export { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 
 /**
- * DB に接続して Drizzle のクライアントを返す。使い終わったら end() で接続を閉じる。
+ * Drizzle のクライアントを作る。リクエストごとに 1 回呼ぶ。
  *
- * Workers では接続をリクエストをまたいで使い回せないため、リクエストごとに 1 本つなぐ。
- * 本番は Hyperdrive の connectionString を渡す（Hyperdrive 側で接続をプールするので、毎回つないでも速い）。
+ * - Workers では接続をリクエストをまたいで使い回せないため、グローバルに置かない
+ * - 接続はリクエストが終わると Workers が閉じる。自分で閉じない
+ *   （Workers の pg は、クエリの途中で閉じると "This socket has been closed" のエラーを出すため。
+ *   OpenNext の例にある maxUses: 1 で試したところ、Auth.js 側でこのエラーが出た）
+ * - 本番は Hyperdrive 側で接続をプールしているので、毎回つないでも速い
+ * - 作るだけでは接続しない。最初のクエリのときにつなぐ
  */
-export async function connectDb(connectionString: string) {
-  const client = new Client({ connectionString });
-  await client.connect();
-  return {
-    db: drizzle(client, { schema }),
-    end: () => client.end(),
-  };
+export function createDb(connectionString: string) {
+  const pool = new Pool({ connectionString });
+  return drizzle({ client: pool, schema });
 }
 
-export type Db = Awaited<ReturnType<typeof connectDb>>["db"];
+export type Db = ReturnType<typeof createDb>;
