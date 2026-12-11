@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import { and, eq, gt, sessions } from "@job-hunt/db";
+import { APP_HOST_HEADER } from "@job-hunt/shared";
 import { sendError } from "../errors";
 
 /**
@@ -67,7 +68,8 @@ export function isSameOrigin(origin: string | undefined, host: string | undefine
 
 /**
  * CSRF 対策（docs/07-api.md）。データを変える POST・PATCH・DELETE は、
- * Origin ヘッダーが自分のドメイン（Host と同じ）のときだけ通す。
+ * Origin ヘッダーが自分のドメイン（ブラウザが開いているホスト）のときだけ通す。
+ * ホストは Next.js が付ける APP_HOST_HEADER を使い、なければ Host を使う。
  */
 export const checkOrigin: RequestHandler = (req, res, next) => {
   if (SAFE_METHODS.has(req.method)) {
@@ -75,7 +77,8 @@ export const checkOrigin: RequestHandler = (req, res, next) => {
     return;
   }
   const origin = req.headers.origin;
-  const host = req.headers.host;
+  const appHost = req.headers[APP_HOST_HEADER];
+  const host = typeof appHost === "string" && appHost ? appHost : req.headers.host;
   if (!isSameOrigin(origin, host)) {
     sendError(res, 403, "forbidden", "このリクエストは受け付けられません");
     return;
