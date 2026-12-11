@@ -7,6 +7,14 @@
   // ブラウザからは直接呼ばず、Next.js（job-hunt-web）から Service Binding 経由で呼ばれる
   "workers_dev": false,
   "preview_urls": false,
+  // 1 時間ごとに Gmail の新着を取り込む（src/index.ts の scheduled）
+  "triggers": {
+    "crons": ["0 * * * *"],
+  },
+  "vars": {
+    // 1 回の起動で 1 人あたり読むメールの上限（src/gmail/sync-users.ts）
+    "GMAIL_SYNC_MAX_MESSAGES": "30",
+  },
   "observability": {
     "enabled": true,
   },
