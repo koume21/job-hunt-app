@@ -3,17 +3,22 @@
 // 一覧はレイアウトに置くので、メールを切り替えても一覧は読み込み直さない。
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import type { EmailListResponse } from "@job-hunt/shared";
+import { Suspense } from "react";
+import type { CompanyListResponse, EmailListResponse } from "@job-hunt/shared";
 import { PageHeader } from "@/components/page-header";
 import { ApiRequestError, getFromApi } from "@/lib/api";
+import { CompanyChips } from "./company-chips";
 import { EmailList } from "./email-list";
 import { EmailPanes } from "./email-panes";
 
 export const metadata: Metadata = { title: "メール管理" };
 
-async function loadFirstPage(): Promise<EmailListResponse> {
+async function load(): Promise<[EmailListResponse, CompanyListResponse]> {
   try {
-    return await getFromApi<EmailListResponse>("/api/emails");
+    return await Promise.all([
+      getFromApi<EmailListResponse>("/api/emails"),
+      getFromApi<CompanyListResponse>("/api/companies"),
+    ]);
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 401) redirect("/login");
     throw err;
@@ -21,7 +26,7 @@ async function loadFirstPage(): Promise<EmailListResponse> {
 }
 
 export default async function EmailsLayout({ children }: LayoutProps<"/emails">) {
-  const firstPage = await loadFirstPage();
+  const [firstPage, { items: companies }] = await load();
 
   return (
     <EmailPanes
@@ -31,7 +36,16 @@ export default async function EmailsLayout({ children }: LayoutProps<"/emails">)
           description="就活に関係するメールだけを、新しい順に表示しています"
         />
       }
-      list={<EmailList initial={firstPage} />}
+      chips={
+        <Suspense>
+          <CompanyChips companies={companies} />
+        </Suspense>
+      }
+      list={
+        <Suspense>
+          <EmailList initial={firstPage} />
+        </Suspense>
+      }
     >
       {children}
     </EmailPanes>
