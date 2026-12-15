@@ -2,19 +2,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { CompanyListItem, CompanyListResponse } from "@job-hunt/shared";
+import type { CompanyListItem, CompanyListResponse, ScheduleListResponse } from "@job-hunt/shared";
 import { ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { ApiRequestError, getFromApi } from "@/lib/api";
 import { dateKey, formatDateWithWeekday } from "@/lib/format";
 import { AddCompanyButton } from "./add-company-button";
+import { Candidates } from "./candidates";
 
 export const metadata: Metadata = { title: "募集状況" };
 
-async function loadCompanies(): Promise<CompanyListResponse> {
+async function load(): Promise<[CompanyListResponse, ScheduleListResponse]> {
   try {
-    return await getFromApi<CompanyListResponse>("/api/companies");
+    return await Promise.all([
+      getFromApi<CompanyListResponse>("/api/companies"),
+      getFromApi<ScheduleListResponse>("/api/schedules?status=pending"),
+    ]);
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 401) redirect("/login");
     throw err;
@@ -22,7 +26,7 @@ async function loadCompanies(): Promise<CompanyListResponse> {
 }
 
 export default async function CompaniesPage() {
-  const { items } = await loadCompanies();
+  const [{ items }, { items: candidates }] = await load();
   const today = dateKey(new Date());
 
   return (
@@ -31,6 +35,8 @@ export default async function CompaniesPage() {
         title="募集状況"
         description="エントリーした企業と、メールから見つけた締切・選考日の候補"
       />
+
+      <Candidates items={candidates} companies={items.map(({ id, name }) => ({ id, name }))} />
 
       <section className="mt-6 rounded-2xl border border-line bg-white p-5 md:p-6">
         <div className="flex items-center justify-between gap-3">
