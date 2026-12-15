@@ -22,6 +22,13 @@
       "when": 1797337278673,
       "tag": "0002_email_company_name_guess",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797342051369,
+      "tag": "0003_ai_usage",
+      "breakpoints": true
     }
   ]
 }
