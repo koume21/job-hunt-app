@@ -208,6 +208,23 @@ export interface CompanyUpdateRequest {
   jobDescription?: string | null;
 }
 
+/** GET /api/schedules の結果 */
+export interface ScheduleListResponse {
+  items: ScheduleItem[];
+}
+
+/** POST /api/schedules で送る内容（手入力の予定。そのままカレンダーに登録する） */
+export interface ScheduleCreateRequest {
+  title: string;
+  kind: ScheduleKind;
+  /** 日時（ISO 8601） */
+  startsAt: string;
+  companyId?: string | null;
+}
+
+/** PATCH /api/schedules/:id で送る内容（どれも任意） */
+export type ScheduleUpdateRequest = Partial<ScheduleCreateRequest>;
+
 /**
  * Next.js（apps/web の /api/[...path]）が Express へ渡すときに付ける、ブラウザが開いているホスト。
  * ローカル開発ではバインディングを通ると Host が 127.0.0.1:ポート に変わるため、Origin チェックではこちらを使う。
