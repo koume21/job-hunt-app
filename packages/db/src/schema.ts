@@ -11,6 +11,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -222,3 +223,24 @@ export const files = pgTable("files", {
   sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// AiUsage（AI の 1 日あたりの利用量。費用の上限のため。F8）
+// ---------------------------------------------------------------------------
+
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** 日本時間の日付（YYYY-MM-DD） */
+    day: text("day").notNull(),
+    /** AI の呼び出し回数 */
+    calls: integer("calls").notNull().default(0),
+    /** AI に送ったメールの数 */
+    emails: integer("emails").notNull().default(0),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] }), index("ai_usage_day_idx").on(t.day)],
+);

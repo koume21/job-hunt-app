@@ -12,9 +12,11 @@ import {
   type Db,
 } from "@job-hunt/db";
 import { encryptToBytes } from "@job-hunt/shared";
-import { analyzeEmails, type GenerateJson } from "../ai/analyze";
+import { BATCH_SIZE, analyzeEmails, type GenerateJson } from "../ai/analyze";
 import { matchCompany } from "../ai/company-match";
 import { generateJson } from "../ai/gemini";
+import { DEFAULT_AI_LIMITS, decideAiAllowance, parseLimit, usageDay } from "../ai/usage";
+import { addAiUsage, loadAiUsage } from "../ai/usage-db";
 import { getEncryptionKey } from "../encryption-key";
 import { findGoogleAccount, getGoogleAccessToken } from "../google/account";
 import { GoogleReauthRequiredError, grantedGoogleScopes } from "../google/token";
@@ -46,7 +48,19 @@ function aiGenerator(): GenerateJson | null {
 
 export type UserSyncOutcome =
   | { status: "synced"; fetched: number; saved: number }
-  | { status: "skipped"; reason: "no_account" | "no_gmail_scope" | "reauth_required" };
+  | {
+      status: "skipped";
+      reason:
+        "no_account" | "no_gmail_scope" | "reauth_required" | "ai_user_limit" | "ai_total_limit";
+    };
+
+/** AI の 1 日の上限（wrangler.jsonc の vars で変えられる） */
+function aiLimits() {
+  return {
+    emailsPerUser: parseLimit(env.AI_DAILY_EMAILS_PER_USER, DEFAULT_AI_LIMITS.emailsPerUser),
+    callsTotal: parseLimit(env.AI_DAILY_CALLS_TOTAL, DEFAULT_AI_LIMITS.callsTotal),
+  };
+}
 
 /**
  * 1 人分の取り込み。Gmail の取得 → AI で判定・抽出 → 就活メールを暗号化して保存し、
@@ -58,6 +72,28 @@ export async function syncUserEmails(db: Db, userId: string): Promise<UserSyncOu
   if (!user || !account) return { status: "skipped", reason: "no_account" };
   if (!grantedGoogleScopes(account.scope).gmail) {
     return { status: "skipped", reason: "no_gmail_scope" };
+  }
+
+  // AI の 1 日の上限に達していたら、今日は取り込まない（明日、続きから取り込む）
+  const now = new Date();
+  const day = usageDay(now);
+  const generate = aiGenerator();
+  let maxMessages = maxMessagesPerRun();
+  if (generate) {
+    const usage = await loadAiUsage(db, userId, day);
+    const allowance = decideAiAllowance({
+      limits: aiLimits(),
+      userEmailsToday: usage.userEmails,
+      totalCallsToday: usage.totalCalls,
+      maxMessages,
+    });
+    if (!allowance.ok) {
+      return {
+        status: "skipped",
+        reason: allowance.reason === "user_limit" ? "ai_user_limit" : "ai_total_limit",
+      };
+    }
+    maxMessages = allowance.maxMessages;
   }
 
   let accessToken: string;
@@ -72,8 +108,6 @@ export async function syncUserEmails(db: Db, userId: string): Promise<UserSyncOu
   }
 
   const key = await getEncryptionKey();
-  const now = new Date();
-  const generate = aiGenerator();
   // AI が見つけた企業名を結びつけるため、登録済みの企業を先に読んでおく
   const ownCompanies = await db
     .select({ id: companies.id, name: companies.name })
@@ -82,9 +116,19 @@ export async function syncUserEmails(db: Db, userId: string): Promise<UserSyncOu
   const result = await syncMailbox({
     gmail: new GmailClient(accessToken),
     state: { historyId: user.gmailHistoryId, backfillBefore: user.gmailBackfillBefore },
-    maxMessages: maxMessagesPerRun(),
+    maxMessages,
     now,
-    analyze: (parsed) => analyzeEmails(parsed, generate),
+    analyze: async (parsed) => {
+      const results = await analyzeEmails(parsed, generate);
+      // AI を使った分を数える（仮ルールのときは数えない）
+      if (generate && parsed.length > 0) {
+        await addAiUsage(db, userId, day, {
+          calls: Math.ceil(parsed.length / BATCH_SIZE),
+          emails: parsed.length,
+        });
+      }
+      return results;
+    },
     saveEmail: async (email, analysis) => {
       const encrypted = await encryptToBytes(key, email.body);
       const company = matchCompany(analysis.companyName, ownCompanies);

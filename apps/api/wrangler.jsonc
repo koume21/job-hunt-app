@@ -16,6 +16,9 @@
     "GMAIL_SYNC_MAX_MESSAGES": "30",
     // メールの判定・抽出に使う Gemini のモデル（空なら src/ai/gemini.ts の初期値）
     "GEMINI_MODEL": "gemini-3.5-flash-lite",
+    // AI の 1 日（日本時間）の上限。費用を抑えるため（src/ai/usage.ts）
+    "AI_DAILY_EMAILS_PER_USER": "300",
+    "AI_DAILY_CALLS_TOTAL": "1000",
   },
   "observability": {
     "enabled": true,
