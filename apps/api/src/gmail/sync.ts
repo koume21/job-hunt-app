@@ -1,5 +1,6 @@
 // 1 人分の Gmail の取り込み（docs/05-architecture.md「メールの定期取得」）。
-// DB・Cloudflare には依存しない（テストしやすくするため）。保存は saveEmail で呼び出す側が行う。
+// DB・Cloudflare には依存しない（テストしやすくするため）。判定（analyze）と保存（saveEmail）は呼び出す側が渡す。
+// 読んだメールはまとめて判定する（AI に何通かまとめて送り、通信回数を抑えるため）。
 //
 // 取り込みは 2 種類ある。
 // 1. 差分取得：前回の取得位置（gmail_history_id）より後に届いたメールを history.list で受け取る
@@ -9,7 +10,7 @@
 //
 // どちらも、メールを保存し終えてから取得位置を進める（途中で失敗しても、次の回に同じところから取り直せる）。
 // 同じメールを 2 回保存しようとしても、DB の UNIQUE(user_id, gmail_message_id) で弾く。
-import { isJobHuntingEmail } from "./classify";
+import type { EmailAnalysis } from "../ai/analyze";
 import { GmailApiError, type GmailApi } from "./client";
 import { isIncomingMessage, parseGmailMessage, type ParsedEmail } from "./message";
 
@@ -38,9 +39,14 @@ export async function syncMailbox(options: {
   maxMessages: number;
   now: Date;
   /** 就活メールを保存する（同じメールが来ても二重に保存しないこと） */
-  saveEmail: (email: ParsedEmail) => Promise<void>;
+  /** メールをまとめて判定する（入力と同じ順番で結果を返す） */
+  analyze: (emails: ParsedEmail[]) => Promise<EmailAnalysis[]>;
+  /** 就活メールを保存する（同じメールが来ても二重に保存しないこと） */
+  saveEmail: (email: ParsedEmail, analysis: EmailAnalysis) => Promise<void>;
 }): Promise<MailboxSyncResult> {
-  const { gmail, maxMessages, now, saveEmail } = options;
+  const { gmail, maxMessages, now, analyze, saveEmail } = options;
+  /** 読んだメール（判定はあとでまとめて行う） */
+  const collected: ParsedEmail[] = [];
   let { historyId, backfillBefore } = options.state;
   let fetched = 0;
   let saved = 0;
@@ -57,10 +63,7 @@ export async function syncMailbox(options: {
       throw err;
     }
     const parsed = parseGmailMessage(message);
-    if (isIncomingMessage(message) && isJobHuntingEmail(parsed)) {
-      await saveEmail(parsed);
-      saved++;
-    }
+    if (isIncomingMessage(message)) collected.push(parsed);
     return parsed.receivedAt.getTime();
   }
 
@@ -148,6 +151,18 @@ export async function syncMailbox(options: {
       backfillBefore = new Date(next);
     } else {
       // すべて取得前に消されていた。次の回は同じ範囲を取り直す
+    }
+  }
+
+  // --- 3. まとめて判定し、就活メールだけを保存する（保存し終えてから取得位置を返す） ---------
+  if (collected.length > 0) {
+    const analyses = await analyze(collected);
+    for (let i = 0; i < collected.length; i++) {
+      const analysis = analyses[i];
+      if (analysis?.isJobHunting) {
+        await saveEmail(collected[i], analysis);
+        saved++;
+      }
     }
   }
 

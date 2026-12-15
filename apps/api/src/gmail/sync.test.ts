@@ -6,6 +6,7 @@ import {
   type GmailMessageListPage,
 } from "./client";
 import type { GmailMessage, ParsedEmail } from "./message";
+import { analyzeEmails } from "../ai/analyze";
 import { BACKFILL_DAYS, syncMailbox } from "./sync";
 
 const NOW = new Date(Date.UTC(2026, 11, 11, 3, 0, 0));
@@ -89,6 +90,8 @@ async function run(
     state,
     maxMessages,
     now: NOW,
+    // AI のキーがないときと同じ（仮ルールで判定）
+    analyze: (emails) => analyzeEmails(emails, null),
     saveEmail: async (email) => {
       saved.push(email);
     },
@@ -232,5 +235,53 @@ describe("syncMailbox：差分取得", () => {
     await expect(run(gmail, { historyId: "100", backfillBefore: null })).rejects.toThrow(
       GmailApiError,
     );
+  });
+});
+
+describe("syncMailbox：まとめて判定", () => {
+  it("読んだメールを 1 回でまとめて判定し、就活メールだけを結果と一緒に保存する", async () => {
+    const gmail = new FakeGmail();
+    gmail.addMessage("m1");
+    gmail.addMessage("m2", { subject: "今週のおすすめ" });
+    gmail.history = [historyPage([{ id: "101", messages: [{ id: "m1" }, { id: "m2" }] }], "101")];
+    const calls: string[][] = [];
+    const saved: [string, string | null][] = [];
+    await syncMailbox({
+      gmail,
+      state: { historyId: "100", backfillBefore: null },
+      maxMessages: 10,
+      now: NOW,
+      analyze: async (emails) => {
+        calls.push(emails.map((e) => e.gmailMessageId));
+        return emails.map((e) => ({
+          isJobHunting: e.gmailMessageId === "m2", // AI はルールと違う判定もできる
+          companyName: "千歳化学",
+          schedules: [],
+        }));
+      },
+      saveEmail: async (email, analysis) => {
+        saved.push([email.gmailMessageId, analysis.companyName]);
+      },
+    });
+    expect(calls).toEqual([["m1", "m2"]]);
+    expect(saved).toEqual([["m2", "千歳化学"]]);
+  });
+
+  it("判定が失敗したら取得位置を進めずにエラーにする", async () => {
+    const gmail = new FakeGmail();
+    gmail.addMessage("m1");
+    gmail.history = [historyPage([{ id: "101", messages: [{ id: "m1" }] }], "101")];
+    await expect(
+      syncMailbox({
+        gmail,
+        state: { historyId: "100", backfillBefore: null },
+        maxMessages: 10,
+        now: NOW,
+        analyze: async () => {
+          throw new Error("Gemini 429");
+        },
+        saveEmail: async () => undefined,
+      }),
+    ).rejects.toThrow("Gemini 429");
   });
 });
