@@ -227,6 +227,25 @@ export interface ScheduleCreateRequest {
 /** PATCH /api/schedules/:id で送る内容（どれも任意） */
 export type ScheduleUpdateRequest = Partial<ScheduleCreateRequest>;
 
+/** GET /api/home の結果（ホーム画面） */
+export interface HomeResponse {
+  /** 未確認の候補。items は日時の早い 2 件だけ */
+  pending: { count: number; items: ScheduleItem[] };
+  /** 登録済みの予定のうち、今日（日本時間）から 7 日分 */
+  upcoming: ScheduleItem[];
+  /** 選考状況ごとの社数 */
+  statusCounts: Record<CompanyStatus, number>;
+  totalCompanies: number;
+  /** 最後にメールを取り込んだ日時（ISO 8601）。まだなら null */
+  lastSyncedAt: string | null;
+}
+
+/** GET /api/nav の結果（メニューに出す、未確認の候補の件数と最後の取り込み日時） */
+export interface NavResponse {
+  pendingCount: number;
+  lastSyncedAt: string | null;
+}
+
 /** 書類（自己 PR などの文章） */
 export interface DocumentItem {
   id: string;
