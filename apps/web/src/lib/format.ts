@@ -74,3 +74,8 @@ export function toJstInputValue(iso: string): string {
 export function fromJstInputValue(value: string): string {
   return `${value.slice(0, 16)}:00+09:00`;
 }
+
+/** 日本時間の今日の 0 時（ISO 8601）。「今日以降」の絞り込みに使う */
+export function startOfJstDayIso(now: Date = new Date()): string {
+  return `${dateKey(now)}T00:00:00+09:00`;
+}
