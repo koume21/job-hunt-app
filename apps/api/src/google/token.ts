@@ -149,3 +149,29 @@ export function grantedGoogleScopes(scope: string | null) {
     calendar: scopes.has(CALENDAR_EVENTS_SCOPE),
   };
 }
+
+export const GOOGLE_REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
+
+/**
+ * Google にトークンの無効化を頼む（連携の解除・アカウント削除）。
+ * リフレッシュトークンを無効にすると、そこから作ったアクセストークンも使えなくなる。
+ * すでに無効（400 invalid_token）なら成功とみなす。失敗しても例外にせず false を返す（解除・削除は続ける）
+ */
+export async function revokeGoogleToken(
+  token: string,
+  fetchFn: typeof fetch = (input, init) => fetch(input, init),
+): Promise<boolean> {
+  try {
+    const res = await fetchFn(GOOGLE_REVOKE_ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return true;
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    return res.status === 400 && body.error === "invalid_token";
+  } catch {
+    return false;
+  }
+}
