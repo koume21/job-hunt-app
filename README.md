@@ -34,6 +34,7 @@ Gmail に届く就活メールを集めて、**締切・選考日を AI が自�
 - [🔐 セキュリティとプライバシー](#-セキュリティとプライバシー)
 - [🗺️ ロードマップ](#️-ロードマップ)
 - [📚 設計ドキュメント](#-設計ドキュメント)
+- [🛠️ 運用](#️-運用)
 - [🚀 開発の始め方](#-開発の始め方)
 
 ---
@@ -189,7 +190,8 @@ job-hunt-app/
 - 🔒 **メール本文は AES-GCM で暗号化して保存**。鍵は DB とは別の Cloudflare Secrets に置く
 - 🎯 **Google の権限は最小限**：Gmail の読み取り（`gmail.readonly`）とカレンダーの予定作成（`calendar.events`）だけ
 - 🛡️ **CSRF 対策**：Cookie は `SameSite=Lax`・`HttpOnly`・`Secure`。書き込み系のリクエストは `Origin` ヘッダーを確認
-- 🗑️ **いつでも連携解除・アカウント削除**：削除時は DB の関連データに加えて R2 のファイルも消す
+- 🗑️ **いつでも連携解除・アカウント削除**：Google のトークンを無効にし、DB の関連データを消す（ファイル機能を入れたら R2 のファイルも消す）
+- 💸 **AI の利用量に上限**：1 人 1 日 300 通・全員で 1 日 1,000 回まで。超えたらその日の取り込みを止める
 - 📄 **プライバシーポリシーに明記**：締切抽出のためにメール本文を外部 AI に送ること
 
 ---
@@ -198,16 +200,16 @@ job-hunt-app/
 
 データの流れの順（ログイン → メール → 企業 → AI 抽出 → カレンダー）に積み上げ、**各フェーズの終わりに本番で動く状態** にしています。
 
-| フェーズ | 内容                    | ゴール                            | 状態      |
-| :------: | ----------------------- | --------------------------------- | --------- |
-|  **F1**  | 土台づくり              | 空のアプリが本番で動く            | ✅ 完了   |
-|  **F2**  | ログイン・設定          | Google でログインできる           | 🚧 実装中 |
-|  **F3**  | メール取得・閲覧        | Gmail のメールがアプリで読める    | ⏳ 未着手 |
-|  **F4**  | 企業・募集状況          | 企業を登録して募集要項が見られる  | ⏳ 未着手 |
-|  **F5**  | AI 抽出・カレンダー登録 | 締切を見つけてカレンダーに入る    | ⏳ 未着手 |
-|  **F6**  | 書類・ファイル          | 自己 PR やファイルを保存できる    | ⏳ 未着手 |
-|  **F7**  | ホーム・PWA・仕上げ     | 毎日使える形になる                | ⏳ 未着手 |
-|  **F8**  | 公開準備・リリース      | Google の審査を通して誰でも使える | ⏳ 未着手 |
+| フェーズ | 内容                    | ゴール                            | 状態                                    |
+| :------: | ----------------------- | --------------------------------- | --------------------------------------- |
+|  **F1**  | 土台づくり              | 空のアプリが本番で動く            | ✅ 完了                                 |
+|  **F2**  | ログイン・設定          | Google でログインできる           | ✅ 完了                                 |
+|  **F3**  | メール取得・閲覧        | Gmail のメールがアプリで読める    | ✅ 完了                                 |
+|  **F4**  | 企業・募集状況          | 企業を登録して募集要項が見られる  | ✅ 完了                                 |
+|  **F5**  | AI 抽出・カレンダー登録 | 締切を見つけてカレンダーに入る    | ✅ 完了                                 |
+|  **F6**  | 書類・ファイル          | 自己 PR やファイルを保存できる    | 🚧 文章まで（ファイルは R2 の準備待ち） |
+|  **F7**  | ホーム・PWA・仕上げ     | 毎日使える形になる                | ✅ 完了                                 |
+|  **F8**  | 公開準備・リリース      | Google の審査を通して誰でも使える | 🚧 実装中                               |
 
 <details>
 <summary><b>F1 で確かめたこと・決めたこと</b></summary>
@@ -236,6 +238,100 @@ job-hunt-app/
 | 6   | [DB 設計](./docs/06-database.md)            | 8 テーブルの定義と ER 図                                   |
 | 7   | [API・認証・インフラ](./docs/07-api.md)     | REST エンドポイント 24 本・認証方式・デプロイ              |
 | 8   | [開発フェーズ](./docs/08-phases.md)         | F1〜F8 の目的・作るもの・完了条件                          |
+
+---
+
+## 🛠️ 運用
+
+本番で動かし続けるための手順。開発者（運営者）向け。
+
+<details>
+<summary><b>ログとエラーを見る</b></summary>
+
+- web・api とも Workers Logs を有効にしている（`wrangler.jsonc` の `observability`）。Cloudflare のダッシュボード → Workers & Pages → `job-hunt-api`（または `job-hunt-web`）→ **Logs** で見られる
+- その場で流れるログを見る：`cd apps/api && pnpm exec wrangler tail`
+- 毎時のメール取り込みのログ（`gmail sync`）：ユーザー ID と件数・結果だけを出す（メールの中身は出さない）
+
+| ログの `status` / `reason`    | 意味                                      | すること                                                |
+| ----------------------------- | ----------------------------------------- | ------------------------------------------------------- |
+| `synced`                      | 取り込めた                                | なし                                                    |
+| `skipped` / `reauth_required` | Google の連携切れ                         | 本人に再ログインしてもらう（テストモードでは 7 日ごと） |
+| `skipped` / `ai_user_limit`   | その人が AI の 1 日の上限に達した         | 翌日に続きから取り込む。続くなら上限や原因を見直す      |
+| `skipped` / `ai_total_limit`  | 全員の AI の 1 日の上限に達した           | 費用の確認。必要なら `AI_DAILY_CALLS_TOTAL` を見直す    |
+| `gmail sync failed`           | 取り込みの途中で失敗（Gemini の混雑など） | 次の回にやり直すので、たまになら放っておいてよい        |
+
+- エラーの画面に出る「エラー番号」は、web のログの `digest` と同じ。問い合わせのときに番号をもらって照らし合わせる
+- 通知がほしいときは、ダッシュボードの Notifications で Workers のエラー率のアラートを作る
+
+</details>
+
+<details>
+<summary><b>AI（Gemini）の費用を抑える</b></summary>
+
+- **アプリ側の上限**：`apps/api/wrangler.jsonc` の `vars`
+  - `AI_DAILY_EMAILS_PER_USER`（初期値 300）：1 人が 1 日に AI に送れるメールの数
+  - `AI_DAILY_CALLS_TOTAL`（初期値 1000）：全員あわせて 1 日に AI を呼べる回数
+  - `GEMINI_MODEL`：使うモデル（初期値 `gemini-3.5-flash-lite`）
+- **Google Cloud 側の上限（必ず設定する）**：Gemini の API キーを作ったプロジェクトで
+  1. 「お支払い」→「予算とアラート」で月の予算（例：500 円）を作り、50%・90%・100% でメールが届くようにする
+  2. 「API とサービス」→「Generative Language API」→「割り当て」で、1 日のリクエスト数の上限を下げる
+- **無料枠と有料枠**：無料枠では、送った内容が Google のサービス改善に使われることがある（プライバシーポリシーにもそう書いている）。有料枠に切り替えたら、プライバシーポリシーの「3. 外部の AI サービスへの送信」を書き換える
+- AI のキー（`AI_API_KEY`）を消すと、仮ルール（キーワード）の判定に戻る
+
+</details>
+
+<details>
+<summary><b>バックアップと復元</b></summary>
+
+- GitHub Actions の「本番データのバックアップ」（`.github/workflows/backup.yml`）が、毎週月曜 3:00（日本時間）に本番 DB のダンプを取り、**パスフレーズで暗号化して**成果物（30 日保存）に置く。手動でも Run workflow で動かせる
+- 準備：Settings → Environments → `production` → Secrets に `BACKUP_PASSPHRASE`（`openssl rand -base64 32` などで作る）を登録し、**パスワード管理アプリに控える**（なくすと復元できない）
+- このリポジトリは公開なので、暗号化していないダンプを成果物・Issue などに置かない
+- メール本文と Google のトークンは DB の中でも暗号化しているので、復元した DB を使うには同じ `ENCRYPTION_KEY` も必要
+
+復元の手順：
+
+```bash
+# 1. Actions の実行結果から db-backup をダウンロードして展開し、復号する
+BACKUP_PASSPHRASE='（控えたパスフレーズ）' openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+  -pass env:BACKUP_PASSPHRASE -in backup-YYYYMMDD.dump.enc -out backup.dump
+
+# 2. 中身を確かめる
+docker run --rm -v "$PWD:/w" postgres:18 pg_restore --list /w/backup.dump
+
+# 3. 復元する（先に復元先が正しいか必ず確かめる。--clean は既存のテーブルを消して作り直す）
+docker run --rm -v "$PWD:/w" -e DATABASE_URL postgres:18 \
+  sh -c 'pg_restore --clean --if-exists --no-owner --dbname "$DATABASE_URL" /w/backup.dump'
+
+# 4. 終わったら、復号したダンプを消す
+rm backup.dump
+```
+
+</details>
+
+<details>
+<summary><b>Google の審査と公開</b></summary>
+
+今は OAuth 同意画面が **テストモード**（登録したテストユーザー 100 人まで、Gmail の権限を使うとログインの有効期限が 7 日）。
+
+- **テストモードのまま使う**（今の方針）：Google Cloud Console →「OAuth 同意画面」→「対象」でテストユーザーにメールアドレスを足す。使ってもらう人は週 1 回ほどログインし直す
+- **一般公開する場合**（独自ドメインが必要）
+  1. 独自ドメインを取り、Cloudflare に追加して web の Worker につなぐ。Google Search Console でドメインの所有を確認する
+  2. OAuth 同意画面に、ホームページ・プライバシーポリシー・利用規約の URL（独自ドメイン）と、承認済みドメインを入れる
+  3. スコープごとに使う理由を書く（`gmail.readonly`：就活メールから締切・選考日の候補を作る／`calendar.events`：利用者が選んだ予定だけをカレンダーに追加する）
+  4. デモ動画（ログイン → 同意画面 → メールの一覧 → 候補をカレンダーに登録 → 設定で連携解除・削除）を YouTube に限定公開で上げる
+  5. Gmail の権限は「制限付きスコープ」なので、第三者のセキュリティ審査（CASA）も必要になる。数週間かかり、費用がかかることもある
+
+</details>
+
+<details>
+<summary><b>定期的にやること</b></summary>
+
+- 毎週：Actions の「本番データのバックアップ」が成功しているか見る
+- 毎月：Google Cloud の請求額、Cloudflare・Supabase の使用量（無料枠の残り）を見る
+- Supabase の無料プランは 1 週間アクセスがないと一時停止する。毎時の取り込みが動いていれば止まらないが、止まったらダッシュボードから再開する
+- GitHub は、リポジトリに 60 日動きがないと定期実行（バックアップ）を止める。止まったら Actions の画面から有効に戻す
+
+</details>
 
 ---
 
@@ -340,7 +436,8 @@ pnpm db:studio     # ブラウザで DB の中身を見る
 4. **GitHub の Secrets**：リポジトリの Settings → Environments に `production` を作り、次を登録する
    - `CLOUDFLARE_API_TOKEN`：Cloudflare の API トークン（テンプレート「Edit Cloudflare Workers」＋ Hyperdrive の編集権限）
    - `CLOUDFLARE_ACCOUNT_ID`：Cloudflare のアカウント ID
-   - `DATABASE_URL`：Supabase の接続文字列（マイグレーション用）
+   - `DATABASE_URL`：Supabase の接続文字列（マイグレーション・バックアップ用）
+   - `BACKUP_PASSPHRASE`：バックアップを暗号化するパスフレーズ（「🛠️ 運用」のバックアップを参照）
 5. main に push（PR をマージ）すると、デプロイが走る。`https://job-hunt-web.<アカウントのサブドメイン>.workers.dev/` で空ページ、`/api/health` で `{"ok":true,"db":"ok"}` が返れば F1 完了
 
 #### Cloudflare Secrets
@@ -353,6 +450,7 @@ pnpm db:studio     # ブラウザで DB の中身を見る
 | `GOOGLE_CLIENT_ID`     |  ✓  |  ✓  | Google Cloud の OAuth クライアント ID                                                  |
 | `GOOGLE_CLIENT_SECRET` |  ✓  |  ✓  | 同 クライアントシークレット（api はトークンの更新に使う）                              |
 | `ENCRYPTION_KEY`       |  ✓  |  ✓  | トークン・メール本文の暗号化の鍵（`openssl rand -base64 32`）。**web と api で同じ値** |
+| `AI_API_KEY`           |     |  ✓  | Gemini の API キー（Google AI Studio で作る）。なければ仮ルールで判定する              |
 
 ```bash
 cd apps/web && pnpm exec wrangler secret put AUTH_SECRET
