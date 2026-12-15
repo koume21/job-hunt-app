@@ -3,8 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { SCHEDULE_KIND_LABELS, type CompanyDetail } from "@job-hunt/shared";
+import {
+  SCHEDULE_KIND_LABELS,
+  type CompanyDetail,
+  type CompanyListResponse,
+} from "@job-hunt/shared";
 import { ChevronLeftIcon } from "@/components/icons";
+import { ScheduleActions } from "@/components/schedule-actions";
+import { ScheduleDialog } from "@/components/schedule-dialog";
 import { ApiRequestError, getFromApi } from "@/lib/api";
 import { formatDateTimeWithWeekday, formatShortDateTime } from "@/lib/format";
 import { CompanyEditor } from "./company-editor";
@@ -32,7 +38,11 @@ export async function generateMetadata({
 
 export default async function CompanyPage({ params }: PageProps<"/companies/[id]">) {
   const { id } = await params;
-  const company = await loadCompany(id);
+  const [company, { items: allCompanies }] = await Promise.all([
+    loadCompany(id),
+    getFromApi<CompanyListResponse>("/api/companies"),
+  ]);
+  const companyOptions = allCompanies.map(({ id, name }) => ({ id, name }));
 
   return (
     <>
@@ -50,23 +60,38 @@ export default async function CompanyPage({ params }: PageProps<"/companies/[id]
         <JobDescription company={company} />
 
         <section className="rounded-2xl border border-line bg-white p-5 md:p-6">
-          <h2 className="font-bold">予定・候補</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-bold">予定・候補</h2>
+            <ScheduleDialog
+              mode="create"
+              companyId={company.id}
+              companies={companyOptions}
+              triggerLabel="＋ 予定を追加"
+              triggerClassName="rounded-xl border border-line px-3 py-1.5 text-xs font-bold"
+            />
+          </div>
           {company.schedules.length === 0 ? (
             <p className="mt-3 text-sm text-muted">まだありません</p>
           ) : (
             <ul className="mt-3 divide-y divide-line">
               {company.schedules.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm">
-                  <span className="font-bold">{formatDateTimeWithWeekday(s.startsAt)}</span>
-                  <span>{s.title}</span>
-                  <span className="text-xs text-muted">{SCHEDULE_KIND_LABELS[s.kind]}</span>
-                  <span
-                    className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${
-                      s.status === "pending" ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"
-                    }`}
-                  >
-                    {s.status === "pending" ? "未確認" : "登録済み"}
-                  </span>
+                <li
+                  key={s.id}
+                  className="flex flex-col gap-2 py-3 text-sm md:flex-row md:items-center md:gap-3"
+                >
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-bold">{formatDateTimeWithWeekday(s.startsAt)}</span>
+                    <span>{s.title}</span>
+                    <span className="text-xs text-muted">{SCHEDULE_KIND_LABELS[s.kind]}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                        s.status === "pending" ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"
+                      }`}
+                    >
+                      {s.status === "pending" ? "未確認" : "登録済み"}
+                    </span>
+                  </div>
+                  <ScheduleActions schedule={s} companies={companyOptions} />
                 </li>
               ))}
             </ul>

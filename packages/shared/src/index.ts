@@ -148,6 +148,8 @@ export interface ScheduleItem {
   company: EmailCompany | null;
   /** 見つけた元のメール。手入力なら null */
   email: { id: string; subject: string } | null;
+  /** 企業が付いていないとき、AI が元のメールから見つけた企業名（「この企業を追加」に使う） */
+  companyNameGuess: string | null;
   /** Google カレンダーに登録済みか */
   onCalendar: boolean;
 }

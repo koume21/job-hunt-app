@@ -13,6 +13,7 @@ const scheduleColumns = {
   companyName: companies.name,
   emailId: emails.id,
   emailSubject: emails.subject,
+  companyNameGuess: emails.companyNameGuess,
 };
 
 export type ScheduleRow = {
@@ -26,6 +27,7 @@ export type ScheduleRow = {
   companyName: string | null;
   emailId: string | null;
   emailSubject: string | null;
+  companyNameGuess: string | null;
 };
 
 export function toScheduleItem(row: ScheduleRow): ScheduleItem {
@@ -38,6 +40,7 @@ export function toScheduleItem(row: ScheduleRow): ScheduleItem {
     company: row.companyId && row.companyName ? { id: row.companyId, name: row.companyName } : null,
     email: row.emailId && row.emailSubject ? { id: row.emailId, subject: row.emailSubject } : null,
     onCalendar: Boolean(row.googleEventId),
+    companyNameGuess: row.companyId ? null : row.companyNameGuess,
   };
 }
 
