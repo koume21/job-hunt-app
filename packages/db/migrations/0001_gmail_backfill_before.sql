@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "gmail_backfill_before" timestamp with time zone;
