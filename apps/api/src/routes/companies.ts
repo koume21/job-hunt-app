@@ -19,6 +19,7 @@ import type {
   CompanyListResponse,
   CompanyStatus,
 } from "@job-hunt/shared";
+import { fetchJobDescription } from "../companies/job-description";
 import { sendError } from "../errors";
 import { requireAuth } from "../middleware/auth";
 import { selectSchedules, toScheduleItem } from "../schedules/rows";
@@ -122,6 +123,32 @@ async function findOwnCompany(db: Db, userId: string, id: unknown) {
   return row;
 }
 
+/**
+ * 採用ページから募集要項を取り直して保存する。取れなければ状態を failed にする
+ * （前に手入力・取得した本文は消さずに残す）
+ */
+async function refreshJobDescription(db: Db, row: CompanyRow): Promise<CompanyRow> {
+  if (!row.recruitUrl) return row;
+  const result = await fetchJobDescription(row.recruitUrl);
+  if (!result.ok) {
+    console.warn("募集要項を読み取れませんでした", { companyId: row.id, reason: result.reason });
+  }
+  const [updated] = await db
+    .update(companies)
+    .set(
+      result.ok
+        ? {
+            jobDescription: result.text,
+            jobDescriptionStatus: "fetched",
+            jobDescriptionFetchedAt: new Date(),
+          }
+        : { jobDescriptionStatus: "failed" },
+    )
+    .where(eq(companies.id, row.id))
+    .returning();
+  return updated ?? row;
+}
+
 /** 企業の詳細（募集要項・関連メール・予定） */
 export async function loadCompanyDetail(
   db: Db,
@@ -208,6 +235,8 @@ companiesRouter.post("/api/companies", requireAuth, async (req, res) => {
     }
     throw err;
   }
+  // URL があれば募集要項を取りに行く（docs/07-api.md）
+  row = await refreshJobDescription(db, row);
   res.status(201).json(await loadCompanyDetail(db, userId, row));
 });
 
@@ -287,4 +316,19 @@ companiesRouter.delete("/api/companies/:id", requireAuth, async (req, res) => {
     return;
   }
   res.status(204).end();
+});
+
+/** 募集要項を取り直す */
+companiesRouter.post("/api/companies/:id/job-description/fetch", requireAuth, async (req, res) => {
+  const { db, userId } = res.locals;
+  const row = await findOwnCompany(db, userId, req.params.id);
+  if (!row) {
+    companyNotFound(res);
+    return;
+  }
+  if (!row.recruitUrl) {
+    sendError(res, 400, "bad_request", "採用ページの URL を登録してください");
+    return;
+  }
+  res.json(await loadCompanyDetail(db, userId, await refreshJobDescription(db, row)));
 });
