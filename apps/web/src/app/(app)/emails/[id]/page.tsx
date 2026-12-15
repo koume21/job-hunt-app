@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import type { EmailDetail } from "@job-hunt/shared";
+import type { CompanyListResponse, EmailDetail } from "@job-hunt/shared";
 import { ChevronLeftIcon } from "@/components/icons";
 import { ApiRequestError, getFromApi } from "@/lib/api";
 import { formatDateTimeWithWeekday } from "@/lib/format";
+import { CompanySelect } from "./company-select";
 import { EmailBody } from "./email-body";
 import { MarkUnreadButton } from "./mark-unread-button";
 
@@ -32,7 +33,10 @@ export async function generateMetadata({ params }: PageProps<"/emails/[id]">): P
 
 export default async function EmailPage({ params }: PageProps<"/emails/[id]">) {
   const { id } = await params;
-  const email = await loadEmail(id);
+  const [email, { items: companies }] = await Promise.all([
+    loadEmail(id),
+    getFromApi<CompanyListResponse>("/api/companies"),
+  ]);
   const from = email.fromName ? `${email.fromName} <${email.fromAddress}>` : email.fromAddress;
 
   return (
@@ -46,11 +50,20 @@ export default async function EmailPage({ params }: PageProps<"/emails/[id]">) {
       </Link>
 
       <article className="rounded-2xl border border-line bg-white p-5 md:p-8">
-        {email.company ? (
-          <span className="inline-block rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand">
-            {email.company.name}
-          </span>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {email.company ? (
+            <span className="inline-block rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand">
+              {email.company.name}
+            </span>
+          ) : null}
+          <div className="ml-auto">
+            <CompanySelect
+              emailId={email.id}
+              current={email.company}
+              companies={companies.map(({ id, name }) => ({ id, name }))}
+            />
+          </div>
+        </div>
         <h2 className="mt-3 text-xl leading-snug font-bold break-words md:text-2xl">
           {email.subject}
         </h2>
