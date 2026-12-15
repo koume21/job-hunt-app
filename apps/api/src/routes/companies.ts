@@ -20,6 +20,7 @@ import type {
   CompanyStatus,
 } from "@job-hunt/shared";
 import { fetchJobDescription } from "../companies/job-description";
+import { linkGuessedEmails } from "../companies/link-emails";
 import { sendError } from "../errors";
 import { requireAuth } from "../middleware/auth";
 import { selectSchedules, toScheduleItem } from "../schedules/rows";
@@ -235,6 +236,8 @@ companiesRouter.post("/api/companies", requireAuth, async (req, res) => {
     }
     throw err;
   }
+  // AI が同じ企業名を見つけていたメール（企業なし）を、この企業に結びつける
+  await linkGuessedEmails(db, userId, row);
   // URL があれば募集要項を取りに行く（docs/07-api.md）
   row = await refreshJobDescription(db, row);
   res.status(201).json(await loadCompanyDetail(db, userId, row));

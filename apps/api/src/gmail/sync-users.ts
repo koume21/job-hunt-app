@@ -1,7 +1,20 @@
 // Gmail の取り込みを DB とつなぐ部分。Cron Triggers（src/index.ts の scheduled）から呼ぶ。
 import { env } from "cloudflare:workers";
-import { accounts, and, emails, eq, isNotNull, users, type Db } from "@job-hunt/db";
+import {
+  accounts,
+  and,
+  companies,
+  emails,
+  eq,
+  isNotNull,
+  schedules,
+  users,
+  type Db,
+} from "@job-hunt/db";
 import { encryptToBytes } from "@job-hunt/shared";
+import { analyzeEmails, type GenerateJson } from "../ai/analyze";
+import { matchCompany } from "../ai/company-match";
+import { generateJson } from "../ai/gemini";
 import { getEncryptionKey } from "../encryption-key";
 import { findGoogleAccount, getGoogleAccessToken } from "../google/account";
 import { GoogleReauthRequiredError, grantedGoogleScopes } from "../google/token";
@@ -20,11 +33,25 @@ function maxMessagesPerRun(): number {
   return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_MESSAGES;
 }
 
+/**
+ * AI の呼び出し。キー（AI_API_KEY）がなければ null を返し、仮ルールで判定する。
+ * モデルは wrangler.jsonc の vars の GEMINI_MODEL で変えられる
+ */
+function aiGenerator(): GenerateJson | null {
+  const apiKey = env.AI_API_KEY;
+  if (!apiKey) return null;
+  const model = env.GEMINI_MODEL || undefined;
+  return (args) => generateJson({ apiKey, model, ...args });
+}
+
 export type UserSyncOutcome =
   | { status: "synced"; fetched: number; saved: number }
   | { status: "skipped"; reason: "no_account" | "no_gmail_scope" | "reauth_required" };
 
-/** 1 人分の取り込み。Gmail の取得 → 就活メールを暗号化して保存 → 取得位置を更新 */
+/**
+ * 1 人分の取り込み。Gmail の取得 → AI で判定・抽出 → 就活メールを暗号化して保存し、
+ * 見つけた締切・選考日を「候補（pending）」として保存 → 取得位置を更新
+ */
 export async function syncUserEmails(db: Db, userId: string): Promise<UserSyncOutcome> {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   const account = user ? await findGoogleAccount(db, userId) : undefined;
@@ -46,14 +73,22 @@ export async function syncUserEmails(db: Db, userId: string): Promise<UserSyncOu
 
   const key = await getEncryptionKey();
   const now = new Date();
+  const generate = aiGenerator();
+  // AI が見つけた企業名を結びつけるため、登録済みの企業を先に読んでおく
+  const ownCompanies = await db
+    .select({ id: companies.id, name: companies.name })
+    .from(companies)
+    .where(eq(companies.userId, userId));
   const result = await syncMailbox({
     gmail: new GmailClient(accessToken),
     state: { historyId: user.gmailHistoryId, backfillBefore: user.gmailBackfillBefore },
     maxMessages: maxMessagesPerRun(),
     now,
-    saveEmail: async (email) => {
+    analyze: (parsed) => analyzeEmails(parsed, generate),
+    saveEmail: async (email, analysis) => {
       const encrypted = await encryptToBytes(key, email.body);
-      await db
+      const company = matchCompany(analysis.companyName, ownCompanies);
+      const [inserted] = await db
         .insert(emails)
         .values({
           userId,
@@ -64,9 +99,28 @@ export async function syncUserEmails(db: Db, userId: string): Promise<UserSyncOu
           receivedAt: email.receivedAt,
           bodyEncrypted: encrypted.data,
           bodyIv: encrypted.iv,
+          companyId: company?.id ?? null,
+          // 結びつかなかったときだけ残す（画面の「この企業を追加」・あとで追加したときの結びつけに使う）
+          companyNameGuess: company ? null : analysis.companyName,
         })
         // 同じメールは二重に保存しない（UNIQUE(user_id, gmail_message_id)）
-        .onConflictDoNothing({ target: [emails.userId, emails.gmailMessageId] });
+        .onConflictDoNothing({ target: [emails.userId, emails.gmailMessageId] })
+        .returning({ id: emails.id });
+
+      // 新しく保存したメールのときだけ候補を作る（取り込み直しで候補が増えないように）
+      if (inserted && analysis.schedules.length > 0) {
+        await db.insert(schedules).values(
+          analysis.schedules.map((s) => ({
+            userId,
+            companyId: company?.id ?? null,
+            emailId: inserted.id,
+            title: s.title,
+            kind: s.kind,
+            startsAt: s.startsAt,
+            status: "pending" as const,
+          })),
+        );
+      }
     },
   });
 
