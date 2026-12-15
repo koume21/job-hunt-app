@@ -8,6 +8,7 @@ import { attachDb } from "./middleware/db";
 import { companiesRouter } from "./routes/companies";
 import { emailsRouter } from "./routes/emails";
 import { meRouter } from "./routes/me";
+import { schedulesRouter } from "./routes/schedules";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -33,6 +34,7 @@ app.get("/api/statuses", (_req, res) => {
 app.use(meRouter);
 app.use(emailsRouter);
 app.use(companiesRouter);
+app.use(schedulesRouter);
 
 app.use(notFound);
 app.use(errorHandler);
