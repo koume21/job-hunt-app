@@ -110,6 +110,13 @@ export interface EmailUpdateRequest {
   companyId?: string | null;
 }
 
+/**
+ * Next.js（apps/web の /api/[...path]）が Express へ渡すときに付ける、ブラウザが開いているホスト。
+ * ローカル開発ではバインディングを通ると Host が 127.0.0.1:ポート に変わるため、Origin チェックではこちらを使う。
+ * Express は Next.js からしか呼べない（workers.dev に公開していない）ので、Next.js が必ず上書きするこの値は信頼できる。
+ */
+export const APP_HOST_HEADER = "x-job-hunt-app-host";
+
 /** API のエラーレスポンス（docs/07-api.md） */
 export interface ApiError {
   error: { code: string; message: string };
