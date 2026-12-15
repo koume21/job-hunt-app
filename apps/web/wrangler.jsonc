@@ -8,6 +8,8 @@
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
+    // public/offline.html を /offline へ転送しない（Service Worker が転送された応答を画面に使えないため）
+    "html_handling": "none",
   },
   "services": [
     // OpenNext が使う自分自身への参照（名前は上の name と同じにする）
