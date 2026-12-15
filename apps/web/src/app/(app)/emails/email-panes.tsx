@@ -6,10 +6,12 @@ import type { ReactNode } from "react";
 
 export function EmailPanes({
   header,
+  chips,
   list,
   children,
 }: {
   header: ReactNode;
+  chips: ReactNode;
   list: ReactNode;
   children: ReactNode;
 }) {
@@ -17,7 +19,10 @@ export function EmailPanes({
 
   return (
     <>
-      <div className={opened ? "hidden md:block" : undefined}>{header}</div>
+      <div className={opened ? "hidden md:block" : undefined}>
+        {header}
+        <div className="mt-5">{chips}</div>
+      </div>
       <div className="mt-6 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start md:gap-5">
         <section
           aria-label="メール一覧"
