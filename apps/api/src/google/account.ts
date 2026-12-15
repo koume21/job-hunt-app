@@ -61,7 +61,8 @@ export async function getGoogleConnection(
   userId: string,
 ): Promise<{ status: GoogleConnectionStatus; gmail: boolean; calendar: boolean }> {
   const account = await findGoogleAccount(db, userId);
-  if (!account) {
+  // 連携していない・設定画面で解除した（トークンを消してある）
+  if (!account || (!account.refresh_token && !account.access_token)) {
     return { status: "disconnected", gmail: false, calendar: false };
   }
   const granted = grantedGoogleScopes(account.scope);
