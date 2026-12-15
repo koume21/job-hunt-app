@@ -6,6 +6,7 @@ import { errorHandler, notFound, sendError } from "./errors";
 import { checkOrigin } from "./middleware/auth";
 import { attachDb } from "./middleware/db";
 import { companiesRouter } from "./routes/companies";
+import { documentsRouter } from "./routes/documents";
 import { emailsRouter } from "./routes/emails";
 import { meRouter } from "./routes/me";
 import { schedulesRouter } from "./routes/schedules";
@@ -35,6 +36,7 @@ app.use(meRouter);
 app.use(emailsRouter);
 app.use(companiesRouter);
 app.use(schedulesRouter);
+app.use(documentsRouter);
 
 app.use(notFound);
 app.use(errorHandler);
