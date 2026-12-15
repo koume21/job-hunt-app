@@ -5,6 +5,8 @@ import type { GoogleConnectionStatus, MeResponse } from "@job-hunt/shared";
 import { ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { ApiRequestError, getFromApi } from "@/lib/api";
+import { DeleteAccountButton } from "./delete-account-button";
+import { DisconnectButton } from "./disconnect-button";
 import { LogoutButton } from "./logout-button";
 
 export const metadata: Metadata = { title: "設定" };
@@ -70,18 +72,11 @@ export default async function SettingsPage() {
             <p className="text-xs leading-relaxed text-muted">
               解除すると、メールの取得とカレンダーへの登録が止まります。保存済みのデータは残ります。
             </p>
-            <button
-              type="button"
-              disabled
-              title="準備中です"
-              className="shrink-0 rounded-xl border border-line px-4 py-2.5 text-sm font-bold text-muted"
-            >
-              連携を解除する（準備中）
-            </button>
+            <DisconnectButton connected={status !== "disconnected"} />
           </div>
         </section>
 
-        {/* アカウントの削除（F8 で作る） */}
+        {/* アカウントの削除 */}
         <section className="rounded-2xl border border-line bg-white p-5 md:p-6">
           <h2 className="font-bold">アカウントの削除</h2>
           <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -89,14 +84,7 @@ export default async function SettingsPage() {
               メール・企業・候補・書類・ファイルをすべて削除し、Google
               との連携も解除します。元に戻せません。
             </p>
-            <button
-              type="button"
-              disabled
-              title="準備中です"
-              className="shrink-0 rounded-xl border border-line px-4 py-2.5 text-sm font-bold text-muted"
-            >
-              アカウントとデータを削除する（準備中）
-            </button>
+            <DeleteAccountButton />
           </div>
         </section>
 
