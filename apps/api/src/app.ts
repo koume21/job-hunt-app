@@ -5,6 +5,7 @@ import "./locals";
 import { errorHandler, notFound, sendError } from "./errors";
 import { checkOrigin } from "./middleware/auth";
 import { attachDb } from "./middleware/db";
+import { companiesRouter } from "./routes/companies";
 import { emailsRouter } from "./routes/emails";
 import { meRouter } from "./routes/me";
 
@@ -31,6 +32,7 @@ app.get("/api/statuses", (_req, res) => {
 
 app.use(meRouter);
 app.use(emailsRouter);
+app.use(companiesRouter);
 
 app.use(notFound);
 app.use(errorHandler);
