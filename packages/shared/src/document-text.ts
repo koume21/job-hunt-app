@@ -14,8 +14,10 @@ export function countChars(text: string): number {
 
 /** ファイル名に使えない文字を除く（Windows・Mac の両方で保存できるように） */
 export function safeFileName(title: string): string {
-  const name = title
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
+  const name = Array.from(title, (ch) =>
+    ch.charCodeAt(0) < 0x20 || '\\/:*?"<>|'.includes(ch) ? "_" : ch,
+  )
+    .join("")
     .replace(/^[\s.]+|[\s.]+$/g, "")
     .slice(0, 60);
   return name || "書類";
