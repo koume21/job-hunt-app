@@ -9,6 +9,10 @@ export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 /** 待つ時間の上限 */
 const TIMEOUT_MS = 60_000;
+/** 混雑（429・503）のとき、やり直すまで待つ時間。やり直しは 1 回だけ（通信回数の上限があるため） */
+export const RETRY_DELAY_MS = 3_000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Gemini がエラーを返した・答えが読めなかった */
 export class GeminiError extends Error {
@@ -38,6 +42,8 @@ export async function generateJson(options: {
   user: string;
   schema: object;
   fetchFn?: typeof fetch;
+  /** テスト用：やり直すまで待つ時間 */
+  retryDelayMs?: number;
 }): Promise<unknown> {
   const {
     apiKey,
@@ -48,24 +54,33 @@ export async function generateJson(options: {
     fetchFn = (input, init) => fetch(input, init),
   } = options;
 
-  let res: Response;
-  try {
-    res = await fetchFn(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: {
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseJsonSchema: schema,
-        },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (err) {
-    throw new GeminiError(0, `Gemini に接続できませんでした: ${String(err)}`);
+  const send = async (): Promise<Response> => {
+    try {
+      return await fetchFn(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+            responseJsonSchema: schema,
+          },
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      throw new GeminiError(0, `Gemini に接続できませんでした: ${String(err)}`);
+    }
+  };
+
+  let res = await send();
+  // 混雑は一時的なことが多いので、少し待って 1 回だけやり直す
+  if (res.status === 429 || res.status === 503) {
+    await res.body?.cancel();
+    await sleep(options.retryDelayMs ?? RETRY_DELAY_MS);
+    res = await send();
   }
 
   const body = (await res.json().catch(() => ({}))) as GenerateContentResponse;
