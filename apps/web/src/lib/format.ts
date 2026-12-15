@@ -30,3 +30,28 @@ export function formatDateTimeWithWeekday(iso: string): string {
   const { month, day, hour, minute } = parts(date);
   return `${month}/${day}（${weekdayFormat.format(date)}）${hour}:${minute}`;
 }
+
+const dateKeyFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** 日本時間の日付（YYYY-MM-DD）。「今日」かどうかの判定などに使う */
+export function dateKey(date: Date): string {
+  return dateKeyFormat.format(date);
+}
+
+/** 日付だけ：12/7（月） */
+export function formatDateWithWeekday(iso: string): string {
+  const date = new Date(iso);
+  const { month, day } = parts(date);
+  return `${month}/${day}（${weekdayFormat.format(date)}）`;
+}
+
+/** 時刻だけ：09:12 */
+export function formatTime(iso: string): string {
+  const { hour, minute } = parts(new Date(iso));
+  return `${hour}:${minute}`;
+}
