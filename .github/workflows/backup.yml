@@ -1,0 +1,39 @@
+# 本番 DB（Supabase）のバックアップ（docs/08-phases.md F8「本番データのバックアップ」）。
+# 毎週月曜 3:00（日本時間）と、手動（Actions の画面の Run workflow）で動く。
+# このリポジトリは公開なので、ダンプはパスフレーズで暗号化してから成果物（30 日保存）に置く。
+name: 本番データのバックアップ
+
+on:
+  schedule:
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: バックアップを取って暗号化する
+        run: scripts/backup-db.sh "backup-$(date -u +%Y%m%d).dump.enc"
+        env:
+          # 本番 DB への直接の接続文字列（マイグレーションと同じもの）
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+
+      - name: 成果物として保存する
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup
+          path: backup-*.dump.enc
+          retention-days: 30
+          if-no-files-found: error
