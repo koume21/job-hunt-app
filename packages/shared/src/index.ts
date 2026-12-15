@@ -227,6 +227,30 @@ export interface ScheduleCreateRequest {
 /** PATCH /api/schedules/:id で送る内容（どれも任意） */
 export type ScheduleUpdateRequest = Partial<ScheduleCreateRequest>;
 
+/** 書類（自己 PR などの文章） */
+export interface DocumentItem {
+  id: string;
+  /** 項目名（自己 PR、ガクチカ など） */
+  title: string;
+  body: string;
+  /** 最終保存日時（ISO 8601） */
+  updatedAt: string;
+}
+
+/** GET /api/documents の結果（作った順） */
+export interface DocumentListResponse {
+  items: DocumentItem[];
+}
+
+/** POST /api/documents で送る内容 */
+export interface DocumentCreateRequest {
+  title: string;
+  body?: string;
+}
+
+/** PATCH /api/documents/:id で送る内容（どれも任意） */
+export type DocumentUpdateRequest = Partial<DocumentCreateRequest>;
+
 /**
  * Next.js（apps/web の /api/[...path]）が Express へ渡すときに付ける、ブラウザが開いているホスト。
  * ローカル開発ではバインディングを通ると Host が 127.0.0.1:ポート に変わるため、Origin チェックではこちらを使う。
