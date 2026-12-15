@@ -110,6 +110,104 @@ export interface EmailUpdateRequest {
   companyId?: string | null;
 }
 
+// ---------------------------------------------------------------------------
+// 表示名
+// ---------------------------------------------------------------------------
+
+/** 選考状況の表示名 */
+export const COMPANY_STATUS_LABELS: Record<CompanyStatus, string> = {
+  entry: "エントリー",
+  document: "書類選考",
+  aptitude: "適性検査",
+  interview: "面接",
+  offer: "内定",
+  declined: "辞退",
+  rejected: "不採用",
+};
+
+/** 予定の種類の表示名 */
+export const SCHEDULE_KIND_LABELS: Record<ScheduleKind, string> = {
+  deadline: "締切",
+  selection: "面接・試験",
+  event: "説明会など",
+  other: "その他",
+};
+
+// ---------------------------------------------------------------------------
+// 締切・予定（docs/07-api.md「締切・予定」）
+// ---------------------------------------------------------------------------
+
+/** 予定・候補の 1 件 */
+export interface ScheduleItem {
+  id: string;
+  title: string;
+  kind: ScheduleKind;
+  /** 日時（ISO 8601） */
+  startsAt: string;
+  status: ScheduleStatus;
+  company: EmailCompany | null;
+  /** 見つけた元のメール。手入力なら null */
+  email: { id: string; subject: string } | null;
+  /** Google カレンダーに登録済みか */
+  onCalendar: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// 企業（docs/07-api.md「企業（募集状況）」）
+// ---------------------------------------------------------------------------
+
+/** GET /api/companies の 1 社 */
+export interface CompanyListItem {
+  id: string;
+  name: string;
+  status: CompanyStatus;
+  recruitUrl: string | null;
+  jobDescriptionStatus: JobDescriptionStatus;
+  /** 登録済みで、これからの予定のうち一番近いもの */
+  nextSchedule: { id: string; title: string; kind: ScheduleKind; startsAt: string } | null;
+  /** 未確認の候補の数 */
+  pendingCount: number;
+}
+
+/** GET /api/companies のレスポンス */
+export interface CompanyListResponse {
+  items: CompanyListItem[];
+}
+
+/** 企業の詳細に出すメール */
+export interface CompanyEmail {
+  id: string;
+  subject: string;
+  fromName: string | null;
+  fromAddress: string;
+  receivedAt: string;
+  isRead: boolean;
+}
+
+/** GET /api/companies/:id のレスポンス */
+export interface CompanyDetail extends CompanyListItem {
+  jobDescription: string | null;
+  /** 募集要項を取得した日時（ISO 8601） */
+  jobDescriptionFetchedAt: string | null;
+  emails: CompanyEmail[];
+  schedules: ScheduleItem[];
+}
+
+/** POST /api/companies で送る内容 */
+export interface CompanyCreateRequest {
+  name: string;
+  recruitUrl?: string | null;
+}
+
+/** PATCH /api/companies/:id で送る内容（どれも任意） */
+export interface CompanyUpdateRequest {
+  name?: string;
+  status?: CompanyStatus;
+  recruitUrl?: string | null;
+  /** 募集要項の手入力（状態は manual になる）。null で消す */
+  jobDescription?: string | null;
+}
+
 /**
  * Next.js（apps/web の /api/[...path]）が Express へ渡すときに付ける、ブラウザが開いているホスト。
  * ローカル開発ではバインディングを通ると Host が 127.0.0.1:ポート に変わるため、Origin チェックではこちらを使う。
