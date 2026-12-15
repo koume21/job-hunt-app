@@ -55,3 +55,22 @@ export function formatTime(iso: string): string {
   const { hour, minute } = parts(new Date(iso));
   return `${hour}:${minute}`;
 }
+
+const inputFormat = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** <input type="datetime-local"> の値（日本時間の YYYY-MM-DDTHH:mm） */
+export function toJstInputValue(iso: string): string {
+  return inputFormat.format(new Date(iso)).replace(" ", "T");
+}
+
+/** <input type="datetime-local"> の値を、日本時間として API に送る ISO 8601 にする */
+export function fromJstInputValue(value: string): string {
+  return `${value.slice(0, 16)}:00+09:00`;
+}
