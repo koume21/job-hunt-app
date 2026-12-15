@@ -1,15 +1,11 @@
 // /api/emails のクエリ・本文の読み取り（DB に依存しないのでテストしやすい）。
 import type { EmailUpdateRequest } from "@job-hunt/shared";
+import { isUuid } from "./validation";
+
+export { isUuid };
 
 export const DEFAULT_LIMIT = 30;
 export const MAX_LIMIT = 100;
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** uuid の形か（形が違う ID を DB に渡すと PostgreSQL がエラーにするため、先に弾く） */
-export function isUuid(value: unknown): value is string {
-  return typeof value === "string" && UUID_RE.test(value);
-}
 
 /** 一覧に出す本文の冒頭の文字数 */
 export const PREVIEW_LENGTH = 80;
