@@ -7,7 +7,7 @@ import { ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { ApiRequestError, getFromApi } from "@/lib/api";
-import { dateKey, formatDateWithWeekday } from "@/lib/format";
+import { dateKey, formatDateWithWeekday, startOfJstDayIso } from "@/lib/format";
 import { AddCompanyButton } from "./add-company-button";
 import { Candidates } from "./candidates";
 
@@ -17,7 +17,10 @@ async function load(): Promise<[CompanyListResponse, ScheduleListResponse]> {
   try {
     return await Promise.all([
       getFromApi<CompanyListResponse>("/api/companies"),
-      getFromApi<ScheduleListResponse>("/api/schedules?status=pending"),
+      // 過ぎた日の候補は出さない（ホーム・メニューの件数と同じ数え方）
+      getFromApi<ScheduleListResponse>(
+        `/api/schedules?status=pending&from=${encodeURIComponent(startOfJstDayIso())}`,
+      ),
     ]);
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 401) redirect("/login");
