@@ -264,3 +264,4 @@ export interface ApiError {
 }
 
 export * from "./crypto";
+export * from "./document-text";
