@@ -144,6 +144,11 @@ export const emails = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    /**
+     * AI がメールから見つけた企業名。登録済みの企業に結びつかなかったときに残し、
+     * 画面で「この企業を追加」を出したり、あとで企業を追加したときに結びつけたりする（F5）
+     */
+    companyNameGuess: text("company_name_guess"),
     gmailMessageId: text("gmail_message_id").notNull(),
     subject: text("subject").notNull(),
     fromName: text("from_name"),

@@ -15,6 +15,13 @@
       "when": 1796996413421,
       "tag": "0001_gmail_backfill_before",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797337278673,
+      "tag": "0002_email_company_name_guess",
+      "breakpoints": true
     }
   ]
 }
